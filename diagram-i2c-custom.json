@@ -72,9 +72,7 @@
       "id": "sw_flotador_agua",
       "top": 445,
       "left": -310,
-      "attrs": {
-        "value": "0"
-      }
+      "attrs": {}
     },
     {
       "type": "wokwi-resistor",

@@ -1,0 +1,47 @@
+name: CI del simulador
+
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'release/**', 'hotfix/**']
+    tags: ['v*']
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Docker y firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar archivos de configuración
+        run: |
+          docker compose config --quiet
+          sh -n scripts/run-wokwi.sh
+          python3 -m py_compile scripts/verificar_wokwi_mqtt.py
+          python3 -m json.tool diagram.json > /dev/null
+          python3 -m json.tool diagram-i2c-custom.json > /dev/null
+      - name: Construir imagen y compilar ambos firmwares
+        run: docker compose build
+      - name: Verificar binarios y CLI en la imagen
+        run: |
+          docker compose run --rm --no-deps -T --entrypoint sh simulador -ec '
+            for board in esp32dev esp32dev_i2c_custom; do
+              test -s ".pio/build/$board/firmware.bin"
+              test -s ".pio/build/$board/firmware.elf"
+            done
+            wokwi-cli --version
+          '
+      - name: Comprobar el arranque en Wokwi cuando hay un token
+        env:
+          WOKWI_CLI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN }}
+        run: |
+          if [ -z "$WOKWI_CLI_TOKEN" ]; then
+            echo "::notice::Prueba de emulación omitida. Configura WOKWI_CLI_TOKEN en GitHub Actions."
+            exit 0
+          fi
+          docker compose run --rm --no-deps -T simulador \
+            --timeout 30000 --expect-text 'Sistema inicializado'

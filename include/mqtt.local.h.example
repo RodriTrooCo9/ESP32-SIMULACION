@@ -1,0 +1,5 @@
+#pragma once
+#define MQTT_BROKER_HOST "host.wokwi.internal"
+#define MQTT_PORT 1883
+#define MQTT_USERNAME "esp32_nodo"
+#define MQTT_PASSWORD ""
