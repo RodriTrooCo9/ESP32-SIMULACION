@@ -1,0 +1,5 @@
+services:
+  simulador:
+    build: .
+    environment:
+      WOKWI_CLI_TOKEN: ${WOKWI_CLI_TOKEN:-}

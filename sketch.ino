@@ -414,6 +414,7 @@ void publicar_alerta(const char* tipo, const char* detalle) {
 
     JsonDocument doc;
     doc["nodo_id"] = MQTT_CLIENT_ID;
+    doc["simulado"] = true;
     doc["timestamp"] = (int64_t)time(nullptr);
     doc["tipo"] = tipo;
     doc["detalle"] = detalle;
@@ -768,6 +769,7 @@ void publicar_telemetria() {
 
     JsonDocument doc_clima;
     doc_clima["nodo_id"] = MQTT_CLIENT_ID;
+    doc_clima["simulado"] = true;
     doc_clima["zona"] = "zona_a_central";
     doc_clima["timestamp"] = (int64_t)time(nullptr);
     doc_clima["uptime_ms"] = (uint64_t)millis();
@@ -787,6 +789,7 @@ void publicar_telemetria() {
 
     JsonDocument doc_pid;
     doc_pid["nodo_id"] = MQTT_CLIENT_ID;
+    doc_pid["simulado"] = true;
     doc_pid["timestamp"] = (int64_t)time(nullptr);
     doc_pid["variable"] = "TEMPERATURA";
     doc_pid["sp_temp"] = setpoint_temperatura;
