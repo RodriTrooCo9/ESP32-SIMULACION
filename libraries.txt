@@ -1,0 +1,10 @@
+# Wokwi Library List (para wokwi.com / Wokwi Web)
+# https://docs.wokwi.com/guides/libraries
+
+ArduinoJson
+PubSubClient
+DHT sensor library
+Adafruit Unified Sensor
+OneWire
+DallasTemperature
+LiquidCrystal I2C

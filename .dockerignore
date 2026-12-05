@@ -1,0 +1,7 @@
+.git
+.github
+.pio
+.env*
+**/mqtt.local.h
+**/__pycache__
+.vscode

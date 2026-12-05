@@ -1,0 +1,6 @@
+.pio/
+.env
+include/mqtt.local.h
+mqtt.local.h
+__pycache__/
+.vscode/

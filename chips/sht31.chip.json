@@ -1,0 +1,28 @@
+{
+  "name": "SHT31 Air Temp & Humidity (I2C 0x44)",
+  "author": "Tesis IoT-PID-IA Papa La Paz",
+  "pins": [
+    "VCC",
+    "GND",
+    "SDA",
+    "SCL"
+  ],
+  "controls": [
+    {
+      "id": "temperature",
+      "label": "Temp Aire (°C)",
+      "type": "range",
+      "min": -10,
+      "max": 45,
+      "step": 0.5
+    },
+    {
+      "id": "humidity",
+      "label": "Humedad Aire (%)",
+      "type": "range",
+      "min": 0,
+      "max": 100,
+      "step": 1
+    }
+  ]
+}

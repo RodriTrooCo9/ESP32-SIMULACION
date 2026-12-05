@@ -1,0 +1,20 @@
+{
+  "name": "BH1750 Ambient Light Sensor (I2C 0x23)",
+  "author": "Tesis IoT-PID-IA Papa La Paz",
+  "pins": [
+    "VCC",
+    "GND",
+    "SDA",
+    "SCL"
+  ],
+  "controls": [
+    {
+      "id": "lux",
+      "label": "Iluminancia (lux)",
+      "type": "range",
+      "min": 0,
+      "max": 54612,
+      "step": 100
+    }
+  ]
+}
