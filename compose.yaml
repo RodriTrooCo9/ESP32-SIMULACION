@@ -7,6 +7,7 @@ services:
       WOKWI_CLI_TOKEN: ${WOKWI_CLI_TOKEN:-}
 
   camara:
+    image: esp32-simulacion-camara:local
     profiles: [vision]
     build:
       context: .

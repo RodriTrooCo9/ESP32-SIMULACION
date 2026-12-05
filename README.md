@@ -111,8 +111,11 @@ CAMARA_FUENTE="$CAM_TRAMPA_URL" docker compose run --rm -T camara cam_trampa_02 
 En Linux, para una cámara USB, cambia la fuente y pasa el dispositivo al contenedor:
 
 ```bash
-CAMARA_FUENTE=/dev/video0 docker compose run --rm -T --device /dev/video0 \
-  camara cam_follaje_01 HOJA_FOLLAJE
+docker run --rm --device /dev/video0 \
+  --add-host host.docker.internal:host-gateway \
+  -e CAMARA_FUENTE=/dev/video0 -e VISION_API_KEY \
+  -e "VISION_API_BASE=${VISION_API_BASE:-http://host.docker.internal:8000/api/v1}" \
+  esp32-simulacion-camara:local cam_follaje_01 HOJA_FOLLAJE
 ```
 
 Cada ejecución captura y envía una imagen mediante `POST /api/v1/vision/inferir`. Para revisar los resultados, consulta `GET /api/v1/vision/historial`. Un HTTP `401` indica que debes revisar la clave y un `503` puede indicar que la API o el modelo de visión aún no están configurados.
