@@ -147,18 +147,12 @@ ESP32-SIMULACION/
 
 Para abrir la variante web, copia `sketch.ino`, `libraries.txt` y `diagram.json` a un proyecto ESP32 Arduino en Wokwi Web. Para usar la variante con chips personalizados, selecciona su diagrama y sus binarios y prepara los chips fuente según la [documentación de Custom Chips](https://docs.wokwi.com/chips-api/getting-started).
 
-## GitFlow y GitHub Actions
 
-- `main` contiene las versiones publicadas. `develop` integra los cambios.
-- Crea `feature/<nombre>` desde `develop` y abre un pull request hacia `develop`.
-- Crea `release/<versión>` desde `develop`. Abre un pull request hacia `main`, etiqueta el merge como `vX.Y.Z` y devuelve el commit de publicación a `develop`.
-- Crea `hotfix/<nombre>` desde `main`. Integra la corrección en `main` y en `develop`.
 
-El [pipeline de GitHub Actions](https://github.com/RodriTrooCo9/ESP32-SIMULACION/actions) construye la imagen, valida los archivos y comprueba ambos binarios en pushes de GitFlow, etiquetas de versión y pull requests a `main` o `develop`. Espera el check **Docker y firmware** antes de fusionar. Si configuras el secreto de Actions `WOKWI_CLI_TOKEN`, el mismo check exige el mensaje de arranque de Wokwi. Sin ese secreto, Actions informa que la emulación se omitió.
-
-Referencia del flujo de ramas [GitFlow de Vincent Driessen](https://nvie.com/posts/a-successful-git-branching-model/).
 
 ## Topología y Mapa de Pines (ESP32 DevKit C v4)
+<img width="1002" height="600" alt="image" src="https://github.com/user-attachments/assets/076f5920-d97e-451c-98fd-1cba0e96489a" />
+
 
 | Zona | Componente Wokwi | Equivalente Tesis | GPIO | Función |
 | :--- | :--- | :--- | :---: | :--- |
