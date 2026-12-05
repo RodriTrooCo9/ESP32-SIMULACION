@@ -33,7 +33,8 @@ jobs:
               test -s ".pio/build/$board/firmware.bin"
               test -s ".pio/build/$board/firmware.elf"
             done
-            wokwi-cli --version
+            wokwi-cli lint --offline diagram.json
+            wokwi-cli lint --offline diagram-i2c-custom.json
           '
       - name: Comprobar el arranque en Wokwi cuando hay un token
         env:

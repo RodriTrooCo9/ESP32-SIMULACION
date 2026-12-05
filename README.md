@@ -8,7 +8,7 @@ La simulación permite probar el firmware, el cableado virtual y el intercambio 
 
 - Git y Docker con el complemento Docker Compose v2. El primer build descarga PlatformIO, su toolchain y Wokwi CLI.
 - Un token de [Wokwi CI](https://wokwi.com/dashboard/ci) para la ejecución sin interfaz gráfica. La compilación funciona sin token.
-- VS Code con la extensión Wokwi para mover sensores y ver la LCD. Para acceder desde Wokwi a Mosquitto local, usa el [gateway privado](https://docs.wokwi.com/guides/esp32-wifi#the-private-gateway) o el acceso local de la extensión si está disponible en tu instalación.
+- VS Code con la extensión Wokwi para mover sensores y ver la LCD. Para acceder desde Wokwi a Mosquitto local, usa el [gateway privado](https://docs.wokwi.com/guides/esp32-wifi#the-private-gateway) o el [gateway incluido en Wokwi para VS Code](https://docs.wokwi.com/vscode/project-config#iot-gateway-esp32-wifi).
 
 ## Compilar y ejecutar en Docker
 
@@ -26,7 +26,7 @@ export WOKWI_CLI_TOKEN
 docker compose run --rm -T simulador
 ```
 
-El contenedor inicia el firmware ESP32 con `diagram.json`, emite el monitor serie y termina después de 60 segundos simulados. Busca `Sistema inicializado. Lazo PID operando a 10 Hz.` Para una prueba de arranque que falle si falta ese mensaje:
+El contenedor usa el servicio de emulación de Wokwi CI e inicia el firmware ESP32 con `diagram.json`, emite el monitor serie y termina después de 60 segundos simulados. Busca `Sistema inicializado. Lazo PID operando a 10 Hz.` Para una prueba de arranque que falle si falta ese mensaje:
 
 ```bash
 docker compose run --rm -T simulador --timeout 30000 --expect-text 'Sistema inicializado'
@@ -56,7 +56,7 @@ El chat de Codex referenciado revisó el stack [integracionIA_IOT-](https://gith
      ' | tar -xf -
    ```
 
-4. Inicia Wokwi con acceso local al broker. Confirma `[MQTT] Conectando ... OK.` en el monitor serie y suscríbete con un usuario MQTT que tenga permisos de lectura. Por ejemplo, con Mosquitto 2.x instalado en el anfitrión:
+4. Inicia **Wokwi: Start Simulator** en VS Code con acceso local al broker. Confirma `[MQTT] Conectando ... OK.` en el monitor serie y suscríbete con un usuario MQTT que tenga permisos de lectura. Por ejemplo, con Mosquitto 2.x instalado en el anfitrión:
 
    ```bash
    mosquitto_sub -h localhost -p 1883 -u "$MQTT_USERNAME" -P "$MQTT_PASSWORD" -v \

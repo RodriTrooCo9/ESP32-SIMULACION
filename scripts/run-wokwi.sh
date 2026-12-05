@@ -6,7 +6,4 @@ if [ -z "${WOKWI_CLI_TOKEN:-}" ]; then
     exit 2
 fi
 
-if [ -f include/mqtt.local.h ]; then
-    pio run -e esp32dev
-fi
 exec wokwi-cli . "$@"
