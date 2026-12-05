@@ -217,6 +217,27 @@
       "attrs": {
         "volume": "0.1"
       }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "cam_follaje_01",
+      "top": -20,
+      "left": 470,
+      "attrs": { "text": "CAM 1 · Follaje (externa)", "color": "white" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "cam_trampa_02",
+      "top": 20,
+      "left": 470,
+      "attrs": { "text": "CAM 2 · Trampa amarilla (externa)", "color": "white" }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "vision_fastapi",
+      "top": 60,
+      "left": 470,
+      "attrs": { "text": "Video por red → Docker → FastAPI", "color": "white" }
     }
   ],
   "connections": [

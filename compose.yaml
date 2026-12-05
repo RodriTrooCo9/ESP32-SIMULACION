@@ -1,5 +1,20 @@
 services:
   simulador:
-    build: .
+    build:
+      context: .
+      target: simulation
     environment:
       WOKWI_CLI_TOKEN: ${WOKWI_CLI_TOKEN:-}
+
+  camara:
+    image: esp32-simulacion-camara:local
+    profiles: [vision]
+    build:
+      context: .
+      target: camera
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      CAMARA_FUENTE: ${CAMARA_FUENTE:-}
+      VISION_API_BASE: ${VISION_API_BASE:-http://host.docker.internal:8000/api/v1}
+      VISION_API_KEY: ${VISION_API_KEY:-}
