@@ -1,28 +1,103 @@
-# Simulación Wokwi — Invernadero Inteligente de Papa (IoT–PID–IA, La Paz 3600 msnm)
+# ESP32-SIMULACION
 
-Simulación interactiva en **Wokwi Simulator** del nodo embebido ESP32 diseñado para la tesis *"Prototipo de Sistema Integrado IoT–PID–Inteligencia Artificial para la Regulación Microclimática y Detección Temprana de Plagas en el Cultivo de Papa bajo Invernadero"*.
+Simula en Wokwi el nodo ESP32 del invernadero de papa del proyecto IoT–PID–IA. El firmware lee sensores virtuales de aire, suelo, luz y nivel de agua. Ejecuta un PID de temperatura a 10 Hz, representa el calefactor, extractor, humidificador y bomba con relés y LEDs, y muestra el estado en una pantalla LCD. Incluye un modo de seguridad y comunicación MQTT.
 
----
+La simulación permite probar el firmware, el cableado virtual y el intercambio de mensajes con una instancia de pruebas. Las lecturas y el comportamiento de los actuadores son virtuales. La cámara, la inferencia de visión, el panel y el almacenamiento pertenecen al [proyecto de integración](https://github.com/RodriTrooCo9/integracionIA_IOT-).
 
-## 1. Estructura del proyecto
+## Requisitos
 
-```text
-simulador/
-├── diagram.json                 # Circuito Wokwi organizado en 4 zonas limpias
-├── platformio.ini               # Proyecto PlatformIO (ESP32 + librerías fijadas)
-├── wokwi.toml                   # Configuración para Wokwi for VS Code / CLI
-├── libraries.txt                # Librerías para importar directo en wokwi.com
-├── sketch.ino                   # Versión autocontenida lista para pegar en wokwi.com
-├── include/
-│   ├── config_invernadero.h     # Pinout, calibración, parámetros PID y tópicos MQTT
-│   └── control_safety.h         # Reglas de seguridad (rango sensores, setpoints, fail-safe)
-└── src/
-    └── main.cpp                 # Firmware completo (10 Hz PID, Hampel+EMA, LCD, MQTT, WDT)
+- Git y Docker con el complemento Docker Compose v2. El primer build descarga PlatformIO, su toolchain y Wokwi CLI.
+- Un token de [Wokwi CI](https://wokwi.com/dashboard/ci) para la ejecución sin interfaz gráfica. La compilación funciona sin token.
+- VS Code con la extensión Wokwi para mover sensores y ver la LCD. Para acceder desde Wokwi a Mosquitto local, usa el [gateway privado](https://docs.wokwi.com/guides/esp32-wifi#the-private-gateway) o el [gateway incluido en Wokwi para VS Code](https://docs.wokwi.com/vscode/project-config#iot-gateway-esp32-wifi).
+
+## Compilar y ejecutar en Docker
+
+```bash
+git clone https://github.com/RodriTrooCo9/ESP32-SIMULACION.git
+cd ESP32-SIMULACION
+docker compose build
 ```
 
----
+La imagen compila `esp32dev` para el circuito principal y `esp32dev_i2c_custom` para la variante SHT31/BH1750. En Bash, introduce el token sin mostrarlo en pantalla ni dejar su valor en el historial:
 
-## 2. Topología y Mapa de Pines (ESP32 DevKit C v4)
+```bash
+read -rsp 'Token de Wokwi CI: ' WOKWI_CLI_TOKEN; printf '\n'
+export WOKWI_CLI_TOKEN
+docker compose run --rm -T simulador
+```
+
+El contenedor usa el servicio de emulación de Wokwi CI e inicia el firmware ESP32 con `diagram.json`, emite el monitor serie y termina después de 60 segundos simulados. Busca `Sistema inicializado. Lazo PID operando a 10 Hz.` Para una prueba de arranque que falle si falta ese mensaje:
+
+```bash
+docker compose run --rm -T simulador --timeout 30000 --expect-text 'Sistema inicializado'
+```
+
+Para una sesión con consola, omite `-T`, agrega `--interactive` a los argumentos de Wokwi y escribe `STATUS`. Para usar la interfaz de VS Code, extrae los binarios construidos en Docker y ejecuta **Wokwi: Start Simulator** desde la paleta de comandos:
+
+```bash
+docker compose run --rm -T --entrypoint tar simulador \
+  -cf - .pio/build/esp32dev/firmware.bin .pio/build/esp32dev/firmware.elf | tar -xf -
+```
+
+## Conectar con la plataforma IoT–PID–IA
+
+El chat de Codex referenciado revisó el stack [integracionIA_IOT-](https://github.com/RodriTrooCo9/integracionIA_IOT-), publicado en [v0.8.0](https://github.com/RodriTrooCo9/integracionIA_IOT-/releases/tag/v0.8.0). El vínculo técnico es el broker **Mosquitto**. El simulador puede producir telemetría para las pruebas del stack de integración, aunque el panel Django del chat revisado toma sus gráficas principales del gemelo digital.
+
+1. En una **instancia de pruebas** de `integracionIA_IOT-`, prepara el entorno según su README y ejecuta `docker compose up -d`. Mosquitto publica el puerto TCP `1883` del equipo anfitrión. El broker requiere una cuenta MQTT autorizada, como `esp32_nodo` en la configuración de ese proyecto.
+2. En este repositorio, copia `include/mqtt.local.h.example` a `include/mqtt.local.h`. Completa el usuario y la contraseña del broker de pruebas. Conserva `host.wokwi.internal` para el gateway local y ajusta el puerto si cambiaste el mapeo. El encabezado está excluido de Git y del contexto de construcción Docker.
+3. Compila con el encabezado local para generar los binarios que leerá Wokwi en VS Code. El contenedor monta el archivo solo para esa ejecución:
+
+   ```bash
+   docker compose run --rm -T \
+     -v "$PWD/include/mqtt.local.h:/simulador/include/mqtt.local.h:ro" \
+     --entrypoint sh simulador -ec '
+       pio run -e esp32dev >&2
+       tar -cf - .pio/build/esp32dev/firmware.bin .pio/build/esp32dev/firmware.elf
+     ' | tar -xf -
+   ```
+
+4. Inicia **Wokwi: Start Simulator** en VS Code con acceso local al broker. Confirma `[MQTT] Conectando ... OK.` en el monitor serie y suscríbete con un usuario MQTT que tenga permisos de lectura. Por ejemplo, con Mosquitto 2.x instalado en el anfitrión:
+
+   ```bash
+   mosquitto_sub -h localhost -p 1883 -u "$MQTT_USERNAME" -P "$MQTT_PASSWORD" -v \
+     -t invernadero/telemetria/microclima -t invernadero/telemetria/pid
+   ```
+
+   Usa las credenciales de lectura en esas variables. Busca mensajes con `nodo_id: esp32_wokwi_nodo01` y `simulado: true`. Telegraf consume los tópicos de microclima y PID para InfluxDB y Grafana. Puedes consultar el estado del backend con `curl -fsS http://localhost:8000/api/v1/health`.
+
+| Dirección | Tópicos MQTT |
+| --- | --- |
+| Wokwi → Mosquitto | `invernadero/telemetria/microclima`, `invernadero/telemetria/pid`, `invernadero/alerta` |
+| Mosquitto → Wokwi | `invernadero/control/setpoints`, `invernadero/control/ganancias`, `invernadero/control/modo` |
+| Confirmación de Wokwi | `invernadero/control/estado` |
+
+Los tópicos de control son compartidos con el firmware físico. Haz pruebas de control remoto en un broker aislado. El script `scripts/verificar_wokwi_mqtt.py --verify` requiere `paho-mqtt` y comprueba el broker publicando mensajes de prueba. La suscripción directa del paso 4 permite comprobar la telemetría emitida por Wokwi.
+
+## Archivos principales
+
+| Archivo | Uso |
+| --- | --- |
+| `src/main.cpp`, `include/` | Firmware, parámetros y límites de seguridad. |
+| `diagram.json`, `wokwi.toml` | Circuito virtual y rutas a los binarios del simulador. |
+| `diagram-i2c-custom.json`, `chips/` | Variante de circuito con sensores I2C personalizados; usa el firmware `esp32dev_i2c_custom`. |
+| `sketch.ino`, `libraries.txt` | Variante autocontenida para un proyecto ESP32 Arduino en Wokwi Web. |
+| `Dockerfile`, `compose.yaml` | Compilación y ejecución de Wokwi CLI. |
+| `.github/workflows/ci.yml` | Validación y compilación en GitHub Actions. |
+
+Para abrir la variante web, copia `sketch.ino`, `libraries.txt` y `diagram.json` a un proyecto ESP32 Arduino en Wokwi Web. Para usar la variante con chips personalizados, selecciona su diagrama y sus binarios y prepara los chips fuente según la [documentación de Custom Chips](https://docs.wokwi.com/chips-api/getting-started).
+
+## GitFlow y GitHub Actions
+
+- `main` contiene las versiones publicadas. `develop` integra los cambios.
+- Crea `feature/<nombre>` desde `develop` y abre un pull request hacia `develop`.
+- Crea `release/<versión>` desde `develop`. Abre un pull request hacia `main`, etiqueta el merge como `vX.Y.Z` y devuelve el commit de publicación a `develop`.
+- Crea `hotfix/<nombre>` desde `main`. Integra la corrección en `main` y en `develop`.
+
+El [pipeline de GitHub Actions](https://github.com/RodriTrooCo9/ESP32-SIMULACION/actions) construye la imagen, valida los archivos y comprueba ambos binarios en pushes de GitFlow, etiquetas de versión y pull requests a `main` o `develop`. Espera el check **Docker y firmware** antes de fusionar. Si configuras el secreto de Actions `WOKWI_CLI_TOKEN`, el mismo check exige el mensaje de arranque de Wokwi. Sin ese secreto, Actions informa que la emulación se omitió.
+
+Referencia del flujo de ramas [GitFlow de Vincent Driessen](https://nvie.com/posts/a-successful-git-branching-model/).
+
+## Topología y Mapa de Pines (ESP32 DevKit C v4)
 
 | Zona | Componente Wokwi | Equivalente Tesis | GPIO | Función |
 | :--- | :--- | :--- | :---: | :--- |
@@ -40,43 +115,7 @@ simulador/
 | **Zona 4 · Diagnóstico** | `wokwi-pushbutton` (Rojo) | Parada Fail-Safe | `GPIO 27` | Alterna `AUTO` ↔ `SAFE` en vivo (Ensayo E8) |
 | **Zona 4 · Diagnóstico** | `wokwi-buzzer` | Alarma sonora | `GPIO 25` | Alerta en `T ≥ 35 °C`, helada `T ≤ 5 °C` o tanque vacío |
 
----
-
-## 3. Cómo ejecutarlo
-
-### Opción A — Wokwi for VS Code + PlatformIO (integrado con Docker local)
-1. Abre la carpeta `simulador/` en VS Code con las extensiones **PlatformIO IDE** y **Wokwi Simulator**.
-2. Compila el firmware con PlatformIO (`Build`), lo cual genera `.pio/build/esp32dev/firmware.bin`.
-3. Inicia la simulación (`F1` → `Wokwi: Start Simulator`).
-4. Si tienes levantado el broker Mosquitto de `../integracionIA_IOT-` (`docker compose up -d`), el ESP32 se conectará automáticamente a `host.wokwi.internal:1883` y comenzará a publicar en Grafana / InfluxDB / FastAPI.
-
-### Opción B — Wokwi Web (`https://wokwi.com`)
-1. Crea un proyecto nuevo **ESP32 (Arduino)** en Wokwi Web.
-2. Reemplaza `diagram.json` con [diagram.json](diagram.json), `sketch.ino` con [sketch.ino](sketch.ino) y agrega las librerías de [libraries.txt](libraries.txt).
-3. *(Opcional)* Si no usas Wokwi IoT Gateway, puedes probar MQTT público cambiando `MQTT_BROKER_HOST` a `"broker.emqx.io"` y dejando usuario/clave vacíos; el lazo PID y la pantalla LCD funcionan igualmente en modo autónomo sin broker.
-
-### Opción C — Modo Bus I2C Exacto de la Tesis (Custom Chips SHT31 `0x44` + BH1750 `0x23`)
-Si deseas usar exactamente el bus I2C físico (`GPIO 21/22`) con las librerías `RobTillaart/SHT31` y `claws/BH1750`:
-- Usa [diagram-i2c-custom.json](diagram-i2c-custom.json) junto con los chips en `chips/` (`sht31.chip.json`/`.c` y `bh1750.chip.json`/`.c`).
-- Compila el entorno `esp32dev_i2c_custom` en [platformio.ini](platformio.ini) (define `-D USE_I2C_CUSTOM_CHIPS=1`).
-
-### Opción D — Puente Serial RFC2217 ↔ Mosquitto Local y Verificación MQTT
-Para validar la conexión con el broker Mosquitto de `../integracionIA_IOT-` (`localhost:1883`) o enlazar Wokwi por el puerto serie virtual `4000` sin necesidad de Wokwi IoT Gateway:
-```bash
-# Verificar telemetría y credenciales contra Mosquitto local
-../integracionIA_IOT-/.venv/bin/python scripts/verificar_wokwi_mqtt.py --verify
-
-# Puente bidireccional Wokwi (puerto 4000) <-> Mosquitto (1883)
-../integracionIA_IOT-/.venv/bin/python scripts/verificar_wokwi_mqtt.py --bridge
-
-# Enviar setpoints o modo remoto por MQTT
-../integracionIA_IOT-/.venv/bin/python scripts/verificar_wokwi_mqtt.py --setpoint 22.0 72.0
-../integracionIA_IOT-/.venv/bin/python scripts/verificar_wokwi_mqtt.py --mode SAFE
-```
-
----
-
-## 4. Escenarios de prueba recomendados para la defensa
+## Escenarios de prueba recomendados para la defensa
 
 1. **Noche fría en La Paz (`T = 12 °C`, `HR = 65 %`):** Sube el PID a `CV > 0%`; se activa el relé y LED rojo del **Calefactor SSR** en Time-PWM y el **Humidificador** (LED verde).
 2. **Mediodía soleado (`T = 26 °C`, `HR = 82 %`):** El PID pasa a `CV < 0%`; se apaga el calefactor y el **Extractor PWM** (LED cyan) aumenta su brillo proporcionalmente.
