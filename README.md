@@ -88,7 +88,14 @@ flowchart LR
 | CAM 1 | Follaje y hojas del cultivo | `cam_follaje_01` | `HOJA_FOLLAJE` |
 | CAM 2 | Trampa amarilla | `cam_trampa_02` | `TRAMPA_AMARILLA` |
 
-Primero levanta FastAPI en el proyecto de integración, configura sus pesos compatibles para reconocimiento y deja `VISION_DEMO_MODE=false`. Usa la misma clave configurada como `API_KEY` en el backend. El valor predeterminado de `VISION_API_BASE` apunta a FastAPI en el anfitrión, en el puerto `8000`. Si está en otro servidor, indica su URL base hasta `/api/v1`.
+Desde la carpeta de `integracionIA_IOT-`, coloca tus pesos entrenados compatibles en `data/models/yolo11n_papa.pt` y define `API_KEY` y `VISION_DEMO_MODE=false` en el entorno de ese proyecto. La imagen base de FastAPI necesita el argumento `INSTALL_VISION=true` para instalar las dependencias de reconocimiento.
+
+```bash
+docker compose build --build-arg INSTALL_VISION=true fastapi_server
+docker compose up -d fastapi_server
+```
+
+Vuelve a la carpeta del simulador. Usa la misma clave del backend como `VISION_API_KEY`. El valor predeterminado de `VISION_API_BASE` apunta a FastAPI en el anfitrión, en el puerto `8000`. Si está en otro servidor, indica su URL base hasta `/api/v1`.
 
 ```bash
 docker compose build camara
