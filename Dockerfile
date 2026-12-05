@@ -23,3 +23,10 @@ RUN set -eu; \
 COPY --chmod=755 scripts/run-wokwi.sh /usr/local/bin/run-wokwi
 ENTRYPOINT ["run-wokwi"]
 CMD ["--timeout", "60000", "--timeout-exit-code", "0"]
+
+FROM debian:bookworm-slim AS camera
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+COPY --chmod=755 scripts/capturar-camara.sh /usr/local/bin/capturar-camara
+ENTRYPOINT ["capturar-camara"]

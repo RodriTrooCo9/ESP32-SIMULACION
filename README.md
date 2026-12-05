@@ -2,7 +2,7 @@
 
 Simula en Wokwi el nodo ESP32 del invernadero de papa del proyecto IoT–PID–IA. El firmware lee sensores virtuales de aire, suelo, luz y nivel de agua. Ejecuta un PID de temperatura a 10 Hz, representa el calefactor, extractor, humidificador y bomba con relés y LEDs, y muestra el estado en una pantalla LCD. Incluye un modo de seguridad y comunicación MQTT.
 
-La simulación permite probar el firmware, el cableado virtual y el intercambio de mensajes con una instancia de pruebas. Las lecturas y el comportamiento de los actuadores son virtuales. La cámara, la inferencia de visión, el panel y el almacenamiento pertenecen al [proyecto de integración](https://github.com/RodriTrooCo9/integracionIA_IOT-).
+La simulación permite probar el firmware, el cableado virtual y el intercambio de mensajes con una instancia de pruebas. Las lecturas y el comportamiento de los actuadores son virtuales. Dos cámaras externas pueden enviar imágenes de follaje y trampas amarillas al servicio de visión. La inferencia, el panel y el almacenamiento pertenecen al [proyecto de integración](https://github.com/RodriTrooCo9/integracionIA_IOT-).
 
 ## Requisitos
 
@@ -32,11 +32,18 @@ El contenedor usa el servicio de emulación de Wokwi CI e inicia el firmware ESP
 docker compose run --rm -T simulador --timeout 30000 --expect-text 'Sistema inicializado'
 ```
 
-Para una sesión con consola, omite `-T`, agrega `--interactive` a los argumentos de Wokwi y escribe `STATUS`. Para usar la interfaz de VS Code, extrae los binarios construidos en Docker y ejecuta **Wokwi: Start Simulator** desde la paleta de comandos:
+Para una sesión con consola, omite `-T`, agrega `--interactive` a los argumentos de Wokwi y escribe `STATUS`.
+
+## Abrir y ejecutar en VS Code
+
+1. Abre en VS Code la carpeta que contiene `wokwi.toml` y comprueba que esté instalada la extensión **Wokwi Simulator**.
+2. Ejecuta la tarea de compilación con **Ctrl+Shift+B** en Linux y Windows o **⇧⌘B** en macOS. Selecciona **Wokwi: preparar firmware con Docker** si VS Code muestra varias tareas. La tarea requiere Bash y Docker en el entorno del terminal. En Windows puedes usar VS Code conectado a WSL con Docker habilitado.
+3. Cuando termine la tarea, abre la paleta y selecciona **Wokwi: Start Simulator**. En el panel de Wokwi también puedes pulsar **Start Simulation**.
+
+La tarea copia `firmware.bin` y `firmware.elf` desde Docker a `.pio/build/esp32dev/`, donde los busca `wokwi.toml`. Si aparece el error `firmware binary ... not found in workspace`, vuelve a ejecutar la tarea y comprueba que abriste la carpeta correcta. También puedes prepararlo desde Bash:
 
 ```bash
-docker compose run --rm -T --entrypoint tar simulador \
-  -cf - .pio/build/esp32dev/firmware.bin .pio/build/esp32dev/firmware.elf | tar -xf -
+bash scripts/preparar-vscode.sh
 ```
 
 ## Conectar con la plataforma IoT–PID–IA
@@ -45,17 +52,7 @@ El chat de Codex referenciado revisó el stack [integracionIA_IOT-](https://gith
 
 1. En una **instancia de pruebas** de `integracionIA_IOT-`, prepara el entorno según su README y ejecuta `docker compose up -d`. Mosquitto publica el puerto TCP `1883` del equipo anfitrión. El broker requiere una cuenta MQTT autorizada, como `esp32_nodo` en la configuración de ese proyecto.
 2. En este repositorio, copia `include/mqtt.local.h.example` a `include/mqtt.local.h`. Completa el usuario y la contraseña del broker de pruebas. Conserva `host.wokwi.internal` para el gateway local y ajusta el puerto si cambiaste el mapeo. El encabezado está excluido de Git y del contexto de construcción Docker.
-3. Compila con el encabezado local para generar los binarios que leerá Wokwi en VS Code. El contenedor monta el archivo solo para esa ejecución:
-
-   ```bash
-   docker compose run --rm -T \
-     -v "$PWD/include/mqtt.local.h:/simulador/include/mqtt.local.h:ro" \
-     --entrypoint sh simulador -ec '
-       pio run -e esp32dev >&2
-       tar -cf - .pio/build/esp32dev/firmware.bin .pio/build/esp32dev/firmware.elf
-     ' | tar -xf -
-   ```
-
+3. Ejecuta la tarea **Wokwi: preparar firmware con Docker** o el comando `bash scripts/preparar-vscode.sh`. La tarea detecta el encabezado local, lo monta temporalmente y recompila el firmware que leerá VS Code.
 4. Inicia **Wokwi: Start Simulator** en VS Code con acceso local al broker. Confirma `[MQTT] Conectando ... OK.` en el monitor serie y suscríbete con un usuario MQTT que tenga permisos de lectura. Por ejemplo, con Mosquitto 2.x instalado en el anfitrión:
 
    ```bash
@@ -73,16 +70,77 @@ El chat de Codex referenciado revisó el stack [integracionIA_IOT-](https://gith
 
 Los tópicos de control son compartidos con el firmware físico. Haz pruebas de control remoto en un broker aislado. El script `scripts/verificar_wokwi_mqtt.py --verify` requiere `paho-mqtt` y comprueba el broker publicando mensajes de prueba. La suscripción directa del paso 4 permite comprobar la telemetría emitida por Wokwi.
 
-## Archivos principales
+## Cámaras para reconocimiento
 
-| Archivo | Uso |
-| --- | --- |
-| `src/main.cpp`, `include/` | Firmware, parámetros y límites de seguridad. |
-| `diagram.json`, `wokwi.toml` | Circuito virtual y rutas a los binarios del simulador. |
-| `diagram-i2c-custom.json`, `chips/` | Variante de circuito con sensores I2C personalizados; usa el firmware `esp32dev_i2c_custom`. |
-| `sketch.ino`, `libraries.txt` | Variante autocontenida para un proyecto ESP32 Arduino en Wokwi Web. |
-| `Dockerfile`, `compose.yaml` | Compilación y ejecución de Wokwi CLI. |
-| `.github/workflows/ci.yml` | Validación y compilación en GitHub Actions. |
+El diagrama de Wokwi identifica dos cámaras externas. La simulación del ESP32 y la captura de imágenes funcionan por rutas separadas. El servicio Docker `camara` toma un fotograma de una cámara RTSP, una fuente HTTP compatible con FFmpeg o un dispositivo USB de Linux. FastAPI recibe la imagen e identifica la cámara de origen.
+
+```mermaid
+flowchart LR
+    ESP["ESP32 en Wokwi"] -->|Microclima y PID| MQTT["Mosquitto"]
+    F["CAM 1 · Follaje"] --> C["Docker · captura de un fotograma"]
+    T["CAM 2 · Trampa amarilla"] --> C
+    C -->|JPEG y nodo_camara| API["FastAPI · reconocimiento"]
+    API --> H["Historial de detecciones"]
+```
+
+| Cámara | Ubicación | ID | Tipo de imagen |
+| --- | --- | --- | --- |
+| CAM 1 | Follaje y hojas del cultivo | `cam_follaje_01` | `HOJA_FOLLAJE` |
+| CAM 2 | Trampa amarilla | `cam_trampa_02` | `TRAMPA_AMARILLA` |
+
+Desde la carpeta de `integracionIA_IOT-`, coloca tus pesos entrenados compatibles en `data/models/yolo11n_papa.pt` y define `API_KEY` y `VISION_DEMO_MODE=false` en el entorno de ese proyecto. La imagen base de FastAPI necesita el argumento `INSTALL_VISION=true` para instalar las dependencias de reconocimiento.
+
+```bash
+docker compose build --build-arg INSTALL_VISION=true fastapi_server
+docker compose up -d fastapi_server
+```
+
+Vuelve a la carpeta del simulador. Usa la misma clave del backend como `VISION_API_KEY`. El valor predeterminado de `VISION_API_BASE` apunta a FastAPI en el anfitrión, en el puerto `8000`. Si está en otro servidor, indica su URL base hasta `/api/v1`.
+
+```bash
+docker compose build camara
+read -rsp 'Clave API del backend: ' VISION_API_KEY; printf '\n'
+read -rsp 'URL RTSP o HTTP de la cámara de follaje: ' CAM_FOLLAJE_URL; printf '\n'
+read -rsp 'URL RTSP o HTTP de la cámara de trampas: ' CAM_TRAMPA_URL; printf '\n'
+export VISION_API_KEY
+
+CAMARA_FUENTE="$CAM_FOLLAJE_URL" docker compose run --rm -T camara cam_follaje_01 HOJA_FOLLAJE
+CAMARA_FUENTE="$CAM_TRAMPA_URL" docker compose run --rm -T camara cam_trampa_02 TRAMPA_AMARILLA
+```
+
+En Linux, para una cámara USB, cambia la fuente y pasa el dispositivo al contenedor:
+
+```bash
+CAMARA_FUENTE=/dev/video0 docker compose run --rm -T --device /dev/video0 \
+  camara cam_follaje_01 HOJA_FOLLAJE
+```
+
+Cada ejecución captura y envía una imagen mediante `POST /api/v1/vision/inferir`. Para revisar los resultados, consulta `GET /api/v1/vision/historial`. Un HTTP `401` indica que debes revisar la clave y un `503` puede indicar que la API o el modelo de visión aún no están configurados.
+
+## Estructura del proyecto
+
+```text
+ESP32-SIMULACION/
+├── .github/workflows/ci.yml      # Validaciones de GitHub Actions
+├── .vscode/tasks.json           # Tarea para preparar Wokwi desde VS Code
+├── chips/                       # Modelos de los sensores I2C personalizados
+├── include/                     # Pinout, red, parámetros y límites de seguridad
+├── scripts/
+│   ├── capturar-camara.sh       # Captura JPEG y envío a FastAPI
+│   ├── preparar-vscode.sh       # Compilación en Docker y copia del firmware
+│   ├── run-wokwi.sh             # Arranque de Wokwi CLI en Docker
+│   └── verificar_wokwi_mqtt.py  # Herramientas de diagnóstico MQTT
+├── src/main.cpp                 # Firmware ESP32 del simulador
+├── compose.yaml                 # Servicios simulador y camara
+├── diagram.json                 # Circuito Wokwi y referencias a las cámaras
+├── diagram-i2c-custom.json      # Variante SHT31/BH1750
+├── Dockerfile                   # Imágenes de simulación y captura
+├── libraries.txt                # Bibliotecas para Wokwi Web
+├── platformio.ini               # Entornos de compilación de firmware
+├── README.md
+├── sketch.ino                   # Firmware autocontenido para Wokwi Web
+└── wokwi.toml                   # Configuración y rutas de firmware de Wokwi
+```
 
 Para abrir la variante web, copia `sketch.ino`, `libraries.txt` y `diagram.json` a un proyecto ESP32 Arduino en Wokwi Web. Para usar la variante con chips personalizados, selecciona su diagrama y sus binarios y prepara los chips fuente según la [documentación de Custom Chips](https://docs.wokwi.com/chips-api/getting-started).
 
@@ -115,7 +173,7 @@ Referencia del flujo de ramas [GitFlow de Vincent Driessen](https://nvie.com/pos
 | **Zona 4 · Diagnóstico** | `wokwi-pushbutton` (Rojo) | Parada Fail-Safe | `GPIO 27` | Alterna `AUTO` ↔ `SAFE` en vivo (Ensayo E8) |
 | **Zona 4 · Diagnóstico** | `wokwi-buzzer` | Alarma sonora | `GPIO 25` | Alerta en `T ≥ 35 °C`, helada `T ≤ 5 °C` o tanque vacío |
 
-## Escenarios de prueba recomendados para la defensa
+## Escenarios de prueba
 
 1. **Noche fría en La Paz (`T = 12 °C`, `HR = 65 %`):** Sube el PID a `CV > 0%`; se activa el relé y LED rojo del **Calefactor SSR** en Time-PWM y el **Humidificador** (LED verde).
 2. **Mediodía soleado (`T = 26 °C`, `HR = 82 %`):** El PID pasa a `CV < 0%`; se apaga el calefactor y el **Extractor PWM** (LED cyan) aumenta su brillo proporcionalmente.
