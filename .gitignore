@@ -3,4 +3,5 @@
 include/mqtt.local.h
 mqtt.local.h
 __pycache__/
-.vscode/
+.vscode/*
+!.vscode/tasks.json

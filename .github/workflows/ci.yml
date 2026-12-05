@@ -21,11 +21,14 @@ jobs:
         run: |
           docker compose config --quiet
           sh -n scripts/run-wokwi.sh
+          sh -n scripts/capturar-camara.sh
+          bash -n scripts/preparar-vscode.sh
+          python3 -m json.tool .vscode/tasks.json > /dev/null
           python3 -m py_compile scripts/verificar_wokwi_mqtt.py
           python3 -m json.tool diagram.json > /dev/null
           python3 -m json.tool diagram-i2c-custom.json > /dev/null
       - name: Construir imagen y compilar ambos firmwares
-        run: docker compose build
+        run: docker compose build simulador camara
       - name: Verificar binarios y CLI en la imagen
         run: |
           docker compose run --rm --no-deps -T --entrypoint sh simulador -ec '
